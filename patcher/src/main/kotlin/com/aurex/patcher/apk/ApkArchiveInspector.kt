@@ -105,7 +105,7 @@ class ApkArchiveInspector(
     companion object {
         const val DEFAULT_MAX_ENTRIES = 100_000
         const val DEFAULT_MAX_UNCOMPRESSED_BYTES = 1_500_000_000L
-        private val DEX_ENTRY = Regex("classes(?:[2-9][0-9]*)?\\.dex")
+        private val DEX_ENTRY = Regex("classes(?:[2-9]|[1-9][0-9]+)?\\.dex")
     }
 }
 
