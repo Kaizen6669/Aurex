@@ -7,8 +7,8 @@ import java.io.IOException
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.LinkOption
 import java.nio.file.StandardCopyOption
-import java.nio.file.attribute.BasicFileAttributes
 import java.security.MessageDigest
 
 /**
@@ -62,8 +62,11 @@ class ApkTransformationPipeline(
                 .toAbsolutePath()
                 .normalize()
 
-            if (!candidate.startsWith(workspace) || candidate == privateInput ||
-                !Files.isRegularFile(candidate) || !Files.isReadable(candidate)
+            val workspaceRealPath = workspace.toRealPath()
+            val candidateRealPath = candidate.toRealPath()
+            if (!candidate.startsWith(workspace) || !candidateRealPath.startsWith(workspaceRealPath) ||
+                candidate == privateInput || Files.isSymbolicLink(candidate) ||
+                !Files.isRegularFile(candidate, LinkOption.NOFOLLOW_LINKS) || !Files.isReadable(candidate)
             ) {
                 return failure(ApkTransformationFailure.INVALID_BACKEND_OUTPUT)
             }
