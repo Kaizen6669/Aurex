@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Aurex"
-include(":app", ":patcher")
+include(":app", ":patcher", ":apktool-backend")
