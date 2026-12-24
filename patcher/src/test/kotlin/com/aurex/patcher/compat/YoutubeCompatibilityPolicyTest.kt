@@ -59,6 +59,23 @@ class YoutubeCompatibilityPolicyTest {
         )
     }
 
+
+    @Test
+    fun rejectsMorphePackageEvenWhenVersionMatches() {
+        val result = YoutubeCompatibilityPolicy(setOf(knownBuild)).evaluate(
+            ApkPackageMetadata(
+                packageName = "app.morphe.android.youtube",
+                versionName = knownBuild.versionName,
+                versionCode = knownBuild.versionCode,
+            )
+        )
+
+        assertEquals(
+            CompatibilityResult.Rejected(CompatibilityRejection.WRONG_PACKAGE),
+            result,
+        )
+    }
+
     @Test
     fun rejectsMissingVersionMetadata() {
         val result = YoutubeCompatibilityPolicy(setOf(knownBuild)).evaluate(
