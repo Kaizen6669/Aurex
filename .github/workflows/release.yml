@@ -1,0 +1,101 @@
+name: Aurex Signed Release APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Release version name (for example 0.1.0)"
+        required: true
+        default: "0.1.0"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurex-signed-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-signed-release:
+    name: Build and verify signed Aurex APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Validate signing secrets
+        env:
+          AUREX_KEYSTORE_BASE64: ${{ secrets.AUREX_KEYSTORE_BASE64 }}
+          AUREX_KEYSTORE_PASSWORD: ${{ secrets.AUREX_KEYSTORE_PASSWORD }}
+          AUREX_KEY_ALIAS: ${{ secrets.AUREX_KEY_ALIAS }}
+          AUREX_KEY_PASSWORD: ${{ secrets.AUREX_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$AUREX_KEYSTORE_BASE64" || { echo "::error::Missing AUREX_KEYSTORE_BASE64"; exit 1; }
+          test -n "$AUREX_KEYSTORE_PASSWORD" || { echo "::error::Missing AUREX_KEYSTORE_PASSWORD"; exit 1; }
+          test -n "$AUREX_KEY_ALIAS" || { echo "::error::Missing AUREX_KEY_ALIAS"; exit 1; }
+          test -n "$AUREX_KEY_PASSWORD" || { echo "::error::Missing AUREX_KEY_PASSWORD"; exit 1; }
+
+      - name: Restore private signing key
+        run: |
+          set -euo pipefail
+          printf '%s' "$AUREX_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aurex-release.jks"
+          chmod 600 "$RUNNER_TEMP/aurex-release.jks"
+          keytool -list -keystore "$RUNNER_TEMP/aurex-release.jks" \
+            -storepass "$AUREX_KEYSTORE_PASSWORD" >/dev/null
+        env:
+          AUREX_KEYSTORE_BASE64: ${{ secrets.AUREX_KEYSTORE_BASE64 }}
+          AUREX_KEYSTORE_PASSWORD: ${{ secrets.AUREX_KEYSTORE_PASSWORD }}
+
+      - name: Build signed release APK
+        env:
+          AUREX_VERSION_CODE: ${{ github.run_number }}
+          AUREX_VERSION_NAME: ${{ inputs.version_name || github.ref_name }}
+          AUREX_KEYSTORE_PATH: ${{ runner.temp }}/aurex-release.jks
+          AUREX_KEYSTORE_PASSWORD: ${{ secrets.AUREX_KEYSTORE_PASSWORD }}
+          AUREX_KEY_ALIAS: ${{ secrets.AUREX_KEY_ALIAS }}
+          AUREX_KEY_PASSWORD: ${{ secrets.AUREX_KEY_PASSWORD }}
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Verify APK signature and package
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          apksigner verify --verbose --print-certs "$APK"
+          aapt dump badging "$APK" | grep -F "package: name='com.aurex.app'"
+          sha256sum "$APK" | tee "$RUNNER_TEMP/aurex-release.sha256"
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurex-signed-${{ github.ref_name }}
+          path: |
+            app/build/outputs/apk/release/app-release.apk
+            ${{ runner.temp }}/aurex-release.sha256
+          if-no-files-found: error
+          retention-days: 30

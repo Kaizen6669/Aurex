@@ -2,7 +2,7 @@ name: Aurex CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "feature/**"]
   pull_request:
   workflow_dispatch:
 
@@ -45,3 +45,11 @@ jobs:
 
       - name: Run patcher tests
         run: gradle --no-daemon :patcher:test
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurex-debug-${{ github.sha }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
