@@ -27,7 +27,7 @@ Place the authorized APK somewhere outside the repository checkout, readable onl
 AUREX_PRIVATE_APK_PATH=/absolute/private/path/to/authorized-test.apk
 ```
 
-For a systemd-managed runner, add the variable to the runner service's environment configuration, then restart the service. Do not put the APK path in a committed workflow file. The workflow reads the path from the repository Actions variable named `AUREX_PRIVATE_APK_PATH`; create that variable in **Settings → Secrets and variables → Actions → Variables** with the same absolute path. The runner also validates the file before starting.
+For a systemd-managed runner, add the variable to the runner service's environment configuration, then restart the service. Do not put the APK path in a committed workflow file. The workflow reads `AUREX_PRIVATE_APK_PATH` directly from the runner service environment and validates the file before starting. Do not create a repository Actions variable for this path.
 
 Do not store the APK itself in a GitHub variable or secret. GitHub variables are configuration, not file storage.
 
