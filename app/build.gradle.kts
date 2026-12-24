@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val aurexKeystorePath = providers.environmentVariable("AUREX_KEYSTORE_PATH").orNull
+val aurexKeystorePassword = providers.environmentVariable("AUREX_KEYSTORE_PASSWORD").orNull
+val aurexKeyAlias = providers.environmentVariable("AUREX_KEY_ALIAS").orNull
+val aurexKeyPassword = providers.environmentVariable("AUREX_KEY_PASSWORD").orNull
+
 android {
     namespace = "com.aurex.app"
     compileSdk = 35
@@ -16,8 +21,18 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file(aurexKeystorePath ?: "missing-aurex-release-key.jks")
+            storePassword = aurexKeystorePassword ?: ""
+            keyAlias = aurexKeyAlias ?: ""
+            keyPassword = aurexKeyPassword ?: ""
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
