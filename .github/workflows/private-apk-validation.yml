@@ -1,0 +1,80 @@
+name: Private APK compatibility validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_private_test:
+        description: "I own or am authorized to test this APK, and understand it stays on my private runner."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurex-private-apk-validation
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate authorized APK on private runner
+    if: github.ref == 'refs/heads/main' && inputs.confirm_private_test == true
+    runs-on: [self-hosted, linux, x64, aurex-private-apk]
+    timeout-minutes: 45
+    steps:
+      - name: Check out trusted main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Validate private runner configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${AUREX_PRIVATE_APK_PATH:-}" ]]; then
+            echo "::error::Set the AUREX_PRIVATE_APK_PATH environment variable on the private runner."
+            exit 1
+          fi
+          if [[ ! -f "$AUREX_PRIVATE_APK_PATH" || ! -r "$AUREX_PRIVATE_APK_PATH" ]]; then
+            echo "::error::The configured private APK is missing or unreadable."
+            exit 1
+          fi
+          echo "Private APK fixture is present and readable."
+          sha256sum "$AUREX_PRIVATE_APK_PATH" | awk '{print "Input SHA-256: " $1}'
+
+      - name: Download checksum-pinned Apktool
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/aurex-private-apk"
+          curl --fail --location --retry 3 \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar" \
+            --output "$RUNNER_TEMP/aurex-private-apk/apktool.jar"
+          echo "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423  $RUNNER_TEMP/aurex-private-apk/apktool.jar" | sha256sum --check
+          java -jar "$RUNNER_TEMP/aurex-private-apk/apktool.jar" --version
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Run real backend against the private APK
+        env:
+          AUREX_APKTOOL_JAR: ${{ runner.temp }}/aurex-private-apk/apktool.jar
+          AUREX_APKTOOL_INPUT: ${{ vars.AUREX_PRIVATE_APK_PATH }}
+          AUREX_APKTOOL_EVIDENCE_DIR: ${{ runner.temp }}/aurex-private-apk/evidence
+        run: gradle --no-daemon :apktool-backend:test --tests "com.aurex.backend.apktool.ApktoolRealCliIntegrationTest"
+
+      - name: Remove private fixture copies and evidence
+        if: always()
+        shell: bash
+        run: |
+          rm -rf "$RUNNER_TEMP/aurex-private-apk"
