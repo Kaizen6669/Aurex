@@ -8,7 +8,7 @@ This document describes the intended boundaries. The initial repository scaffold
 
 - **app:** Compose screens, navigation, Android permissions, document picker, and installation hand-off.
 - **core:** platform-neutral models, preferences, validation results, compatibility metadata, and shared error types.
-- **patcher:** APK inspection, resource/bytecode patch orchestration, patch ordering, output validation, and deterministic reporting.
+- **patcher:** bounded APK archive inspection, platform-neutral compatibility policy, resource/bytecode patch orchestration, patch ordering, output validation, and deterministic reporting.
 - **patches/youtube:** independently versioned patch definitions and tests. Each patch declares its supported upstream versions and dependencies.
 - **docs:** setup, threat model, supported versions, and release notes.
 
@@ -17,8 +17,8 @@ The Android UI must not contain patch implementation logic. The patcher must not
 ## Patch pipeline
 
 1. User selects an APK through Android's Storage Access Framework.
-2. Aurex validates the input type, size, archive structure, and package metadata.
-3. Compatibility metadata determines whether the APK is supported.
+2. Aurex validates the archive structure and reads package/version metadata with Android's package parser.
+3. The compatibility policy checks the exact package name, version name, and version code against an explicit allowlist. Unknown builds fail closed.
 4. The patch engine applies explicitly selected patches in a deterministic order.
 5. Aurex validates the output archive and reports applied, skipped, and failed patches.
 6. The user reviews the result and explicitly initiates installation through Android's package installer.
@@ -35,7 +35,7 @@ No Google APK is bundled or redistributed by this project.
 
 ## Compatibility policy
 
-A patch is supported only when its version range is explicit and automated tests pass against fixtures or reproducible test inputs. Unknown versions must fail closed with a useful explanation rather than receiving a best-effort patch.
+A build is supported only when its exact package name, version name, and version code are explicitly allowlisted and automated tests pass. The allowlist is currently empty because no YouTube patch set has been validated yet. Unknown versions must fail closed with a useful explanation rather than receiving a best-effort patch.
 
 ## Licensing
 
