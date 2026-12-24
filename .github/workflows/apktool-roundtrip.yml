@@ -8,6 +8,7 @@ on:
       - "tools/apktool-ci-roundtrip.sh"
       - "app/**"
       - "patcher/**"
+      - "apktool-backend/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
   push:
@@ -17,6 +18,7 @@ on:
       - "tools/apktool-ci-roundtrip.sh"
       - "app/**"
       - "patcher/**"
+      - "apktool-backend/**"
       - "build.gradle.kts"
       - "settings.gradle.kts"
 
@@ -75,11 +77,20 @@ jobs:
             "$RUNNER_TEMP/apktool.jar" \
             "$RUNNER_TEMP/apktool-roundtrip"
 
-      - name: Upload round-trip evidence
+      - name: Exercise Aurex's real Apktool backend
+        env:
+          AUREX_APKTOOL_JAR: ${{ runner.temp }}/apktool.jar
+          AUREX_APKTOOL_INPUT: ${{ github.workspace }}/app/build/outputs/apk/debug/app-debug.apk
+          AUREX_APKTOOL_EVIDENCE_DIR: ${{ runner.temp }}/apktool-backend-integration
+        run: gradle --no-daemon :apktool-backend:test --tests "com.aurex.backend.apktool.ApktoolRealCliIntegrationTest"
+
+      - name: Upload decode-rebuild evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: aurex-apktool-roundtrip-${{ github.run_number }}
-          path: ${{ runner.temp }}/apktool-roundtrip/
+          name: aurex-apktool-integration-${{ github.run_number }}
+          path: |
+            ${{ runner.temp }}/apktool-roundtrip/
+            ${{ runner.temp }}/apktool-backend-integration/
           if-no-files-found: warn
           retention-days: 14
