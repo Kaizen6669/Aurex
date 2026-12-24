@@ -2,6 +2,8 @@
 
 This test determines whether the installed Apktool toolchain can decode and rebuild an APK in the current Android shell environment (for example, Termux). It is deliberately separate from the Aurex Android app: Apktool does not officially support running directly on Android devices.
 
+**Preferred test for large APKs:** use the [GitHub Linux round-trip workflow](APKTOOL_GITHUB_TEST.md). Do not run full decode/rebuild jobs on a phone that is already lagging.
+
 ## Requirements
 
 - Termux or another Android shell environment.
@@ -33,7 +35,7 @@ All generated files are stored in a temporary directory and removed when the scr
 
 - **PASS** means the installed Apktool build completed this decode/rebuild round-trip in this shell environment. It does not prove that Apktool can be embedded in Aurex, that all APKs are supported, or that the rebuilt APK is installable.
 - **Failure mentioning aapt/aapt2, ELF, or executable format** indicates a native-tool architecture/runtime incompatibility. Capture the full terminal output and device architecture.
-- **Resource/framework errors** may indicate an APK-specific Apktool limitation rather than a general Android runtime failure. Repeat with a small, known-good test APK before drawing conclusions.
+- **Resource/framework errors** may indicate an APK-specific Apktool limitation rather than a general Android runtime failure. Compare against the GitHub Linux workflow before drawing conclusions.
 - **A successful rebuild is unsigned or has a different signature.** Do not install it as an update over the original app. APK signing and verification are a separate milestone.
 
 ## Aurex integration gate
