@@ -22,8 +22,6 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.confirm_private_test == true
     runs-on: [self-hosted, linux, x64, aurex-private-apk]
     timeout-minutes: 45
-    env:
-      AUREX_PRIVATE_APK_PATH: ${{ runner.environment == 'github-hosted' && '' || vars.AUREX_PRIVATE_APK_PATH }}
     steps:
       - name: Check out trusted main branch
         uses: actions/checkout@v4
