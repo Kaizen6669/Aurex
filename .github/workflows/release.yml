@@ -83,6 +83,7 @@ jobs:
       - name: Verify APK signature and package
         run: |
           set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
           APK="app/build/outputs/apk/release/app-release.apk"
           test -f "$APK"
           apksigner verify --verbose --print-certs "$APK"
