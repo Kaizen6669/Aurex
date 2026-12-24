@@ -17,8 +17,8 @@ android {
         applicationId = "com.aurex.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.environmentVariable("AUREX_VERSION_CODE").orNull?.toIntOrNull() ?: 1
+        versionName = providers.environmentVariable("AUREX_VERSION_NAME").orNull ?: "0.1.0"
     }
 
     signingConfigs {
