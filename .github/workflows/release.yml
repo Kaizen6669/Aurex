@@ -5,6 +5,11 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Release version name (for example 0.1.0)"
+        required: true
+        default: "0.1.0"
 
 permissions:
   contents: read
@@ -67,6 +72,8 @@ jobs:
 
       - name: Build signed release APK
         env:
+          AUREX_VERSION_CODE: ${{ github.run_number }}
+          AUREX_VERSION_NAME: ${{ inputs.version_name || github.ref_name }}
           AUREX_KEYSTORE_PATH: ${{ runner.temp }}/aurex-release.jks
           AUREX_KEYSTORE_PASSWORD: ${{ secrets.AUREX_KEYSTORE_PASSWORD }}
           AUREX_KEY_ALIAS: ${{ secrets.AUREX_KEY_ALIAS }}
