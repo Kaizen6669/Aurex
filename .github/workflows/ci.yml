@@ -40,6 +40,9 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      - name: Validate Termux smoke-test script syntax
+        run: bash -n tools/apktool-android-smoke-test.sh
+
       - name: Compile Android debug APK
         run: gradle --no-daemon :app:assembleDebug
 

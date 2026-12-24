@@ -1,0 +1,159 @@
+name: Apktool Linux round-trip
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Existing GitHub Release tag containing the APK"
+        required: true
+        type: string
+      asset_name:
+        description: "Exact APK asset filename attached to that release"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aurex-apktool-roundtrip-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apktool-roundtrip:
+    name: Decode and rebuild APK on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Require a private repository
+        env:
+          REPOSITORY_PRIVATE: ${{ github.event.repository.private }}
+        run: |
+          if [[ "$REPOSITORY_PRIVATE" != "true" ]]; then
+            echo "::error::This workflow handles user-supplied APKs and only runs in a private repository. Do not upload proprietary APKs to a public repository."
+            exit 1
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Prepare APK input
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+          ASSET_NAME_INPUT: ${{ inputs.asset_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p "$RUNNER_TEMP/apk-input" "$RUNNER_TEMP/apktool-logs" "$RUNNER_TEMP/apktool-output"
+
+          if [[ "$EVENT_NAME" == "release" ]]; then
+            RELEASE_TAG="$(jq -r '.release.tag_name' "$GITHUB_EVENT_PATH")"
+            mapfile -t APK_ASSETS < <(jq -r '.release.assets[] | select(.name | endswith(".apk")) | .name' "$GITHUB_EVENT_PATH")
+            if [[ "${#APK_ASSETS[@]}" -ne 1 ]]; then
+              echo "::error::The published release must contain exactly one .apk asset; found ${#APK_ASSETS[@]}."
+              exit 1
+            fi
+            ASSET_NAME="${APK_ASSETS[0]}"
+          else
+            RELEASE_TAG="$RELEASE_TAG_INPUT"
+            ASSET_NAME="$ASSET_NAME_INPUT"
+          fi
+
+          if [[ -z "$RELEASE_TAG" || -z "$ASSET_NAME" || "$ASSET_NAME" != "$(basename "$ASSET_NAME")" || "$ASSET_NAME" != *.apk ]]; then
+            echo "::error::Provide a release tag and an exact APK filename (without directory components)."
+            exit 1
+          fi
+
+          gh release download "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "$ASSET_NAME" \
+            --dir "$RUNNER_TEMP/apk-input"
+
+          APK_PATH="$RUNNER_TEMP/apk-input/$ASSET_NAME"
+          if [[ ! -s "$APK_PATH" ]]; then
+            echo "::error::The requested APK release asset was not downloaded."
+            exit 1
+          fi
+
+          echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
+          echo "APK_ASSET_NAME=$ASSET_NAME" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$RELEASE_TAG" >> "$GITHUB_ENV"
+          echo "Input asset: $ASSET_NAME" >> "$GITHUB_STEP_SUMMARY"
+          echo "Release tag: $RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+          echo "Input size: $(wc -c < "$APK_PATH" | tr -d ' ') bytes" >> "$GITHUB_STEP_SUMMARY"
+          sha256sum "$APK_PATH" | tee "$RUNNER_TEMP/apktool-logs/source.sha256"
+
+      - name: Download and verify Apktool 3.0.3
+        run: |
+          set -Eeuo pipefail
+          curl --fail --location --retry 3 --retry-all-errors \
+            --output "$RUNNER_TEMP/apktool.jar" \
+            https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar
+          echo "dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423  $RUNNER_TEMP/apktool.jar" | sha256sum --check
+          java -jar "$RUNNER_TEMP/apktool.jar" --version
+
+      - name: Decode APK
+        run: |
+          set -Eeuo pipefail
+          set +e
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f "$APK_PATH" \
+            -o "$RUNNER_TEMP/decoded" \
+            > "$RUNNER_TEMP/apktool-logs/decode.log" 2>&1
+          STATUS=$?
+          set -e
+          cat "$RUNNER_TEMP/apktool-logs/decode.log"
+          if [[ "$STATUS" -ne 0 ]]; then
+            echo "::error::Apktool decode failed with exit code $STATUS."
+            exit "$STATUS"
+          fi
+          test -s "$RUNNER_TEMP/decoded/AndroidManifest.xml"
+
+      - name: Rebuild APK without modifications
+        run: |
+          set -Eeuo pipefail
+          set +e
+          java -jar "$RUNNER_TEMP/apktool.jar" b "$RUNNER_TEMP/decoded" \
+            -o "$RUNNER_TEMP/apktool-output/rebuilt.apk" \
+            > "$RUNNER_TEMP/apktool-logs/rebuild.log" 2>&1
+          STATUS=$?
+          set -e
+          cat "$RUNNER_TEMP/apktool-logs/rebuild.log"
+          if [[ "$STATUS" -ne 0 ]]; then
+            echo "::error::Apktool rebuild failed with exit code $STATUS."
+            exit "$STATUS"
+          fi
+          test -s "$RUNNER_TEMP/apktool-output/rebuilt.apk"
+
+      - name: Validate rebuilt archive and source integrity
+        run: |
+          set -Eeuo pipefail
+          unzip -tqq "$RUNNER_TEMP/apktool-output/rebuilt.apk"
+          unzip -Z1 "$RUNNER_TEMP/apktool-output/rebuilt.apk" > "$RUNNER_TEMP/apktool-logs/rebuilt-entries.txt"
+          grep -Fxq "AndroidManifest.xml" "$RUNNER_TEMP/apktool-logs/rebuilt-entries.txt"
+
+          sha256sum "$APK_PATH" | tee "$RUNNER_TEMP/apktool-logs/source-after.sha256"
+          diff -u "$RUNNER_TEMP/apktool-logs/source.sha256" "$RUNNER_TEMP/apktool-logs/source-after.sha256"
+
+          echo "## Apktool round-trip: passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Decode: passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Rebuild: passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- ZIP integrity and manifest: passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Original APK SHA-256 unchanged: passed" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Rebuilt APK size: $(wc -c < "$RUNNER_TEMP/apktool-output/rebuilt.apk" | tr -d ' ') bytes" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload diagnostic logs and rebuilt APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurex-apktool-roundtrip-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/apktool-logs/
+            ${{ runner.temp }}/apktool-output/rebuilt.apk
+          if-no-files-found: warn
+          retention-days: 7

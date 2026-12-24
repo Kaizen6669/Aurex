@@ -44,6 +44,8 @@ A build is supported only when its exact package name, version name, and version
 
 ## Toolchain and licensing
 
-Apktool 3.0.3 is published as `org.apktool:apktool-lib:3.0.3` under Apache-2.0. It is a candidate for the decoder/rebuilder backend, but it has not been added: its runtime compatibility, dependency footprint, and Android-device suitability must be tested first. APK signing will use a separately reviewed signing library/toolchain; signing keys must remain user-controlled and must never be committed.
+Apktool is not officially supported on Android devices. Its documentation identifies native `aapt/aapt2` incompatibilities, and its maintainers note that Android-device support requires architecture-specific native tooling. Aurex therefore does not bundle `org.apktool:apktool-lib` in the Android app.
 
-Before adopting any patcher or patch set, review the exact upstream license, notices, branding conditions, and distribution obligations. Keep third-party components and notices traceable. A project-wide license will be selected after this review.
+The standalone Termux round-trip test is documented in [APKTOOL_ANDROID_SMOKE_TEST.md](APKTOOL_ANDROID_SMOKE_TEST.md). A successful Termux test would establish only that the user's installed shell toolchain can decode and rebuild that test APK; it would not prove that Apktool can safely be embedded in Aurex. The app integration gate remains closed until native tooling can be packaged and executed reliably for explicitly supported Android ABIs.
+
+APK signing will use a separately reviewed signing library/toolchain; signing keys must remain user-controlled and must never be committed. Before adopting any patcher or patch set, review the exact upstream license, notices, branding conditions, and distribution obligations. Keep third-party components and notices traceable. A project-wide license will be selected after this review.
