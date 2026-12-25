@@ -52,10 +52,15 @@ class ApktoolRealCliIntegrationTest {
         assertTrue(Files.isRegularFile(workspace.resolve("apktool-build.log")))
         Files.copy(workspace.resolve("apktool-decode.log"), evidence.resolve("apktool-decode.log"))
         Files.copy(workspace.resolve("apktool-build.log"), evidence.resolve("apktool-build.log"))
+        Files.copy(
+            workspace.resolve("apktool-resource-repair.log"),
+            evidence.resolve("apktool-resource-repair.log"),
+        )
         Files.writeString(
             evidence.resolve("integration-summary.txt"),
             "Real Apktool CLI integration: PASS\nInput SHA-256: $sourceHashBefore\n" +
-                "Output SHA-256: ${sha256(rebuilt)}\nOutput: unsigned rebuilt APK\n",
+                "Output SHA-256: ${sha256(rebuilt)}\nOutput: unsigned rebuilt APK\n" +
+                "Resource compatibility repair: applied only to missing attributes reported during decode.\n",
         )
     }
 
