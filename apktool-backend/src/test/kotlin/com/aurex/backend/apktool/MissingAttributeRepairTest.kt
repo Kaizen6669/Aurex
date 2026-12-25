@@ -72,7 +72,7 @@ class MissingAttributeRepairTest {
 
     private fun decodeLog(root: java.nio.file.Path) = Files.writeString(
         root.resolve("decode.log"),
-        """Unexpected style item key: ResEntry{type=ResType{spec=ResTypeSpec{pkg=ResPackage{id=0x7f, name=app.example}, id=0x04, name=attr}, config=[DEFAULT]}, spec=ResEntrySpec{typeSpec=ResTypeSpec{pkg=app.example}, id=0x0b2d, name=morphe_header}, value=ResString{value=}}""",
+        """Unexpected style item key: ResEntry{type=ResType{spec=ResTypeSpec{pkg=ResPackage{id=0x7f, name=app.example}, id=0x04, name=attr}, config=[DEFAULT]}, spec=ResEntrySpec{typeSpec=ResTypeSpec{pkg=ResPackage{id=0x7f, name=app.example}, id=0x04, name=attr}, id=0x0b2d, name=morphe_header}, value=ResString{value=}}""",
     )
 
     private inline fun withDirectory(block: (java.nio.file.Path) -> Unit) {
