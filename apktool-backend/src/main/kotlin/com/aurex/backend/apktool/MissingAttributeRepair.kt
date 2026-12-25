@@ -36,16 +36,14 @@ internal object MissingAttributeRepair {
             return
         }
 
-        val declared = Files.walk(valuesDirectory).use { paths ->
+        val declared = mutableSetOf<String>()
+        Files.walk(valuesDirectory).use { paths ->
             paths.filter { Files.isRegularFile(it) && !Files.isSymbolicLink(it) }
                 .filter { it.fileName.toString().endsWith(".xml") }
-                .flatMap { file ->
+                .forEach { file ->
                     existingAttribute.findAll(Files.readString(file))
-                        .map { it.groupValues[1] }
-                        .iterator()
+                        .mapTo(declared) { it.groupValues[1] }
                 }
-                .toList()
-                .toSet()
         }
         val additions = missing - declared
         if (additions.isEmpty()) {
