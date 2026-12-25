@@ -52,7 +52,7 @@ internal object MissingAttributeRepair {
 
         val additions = missing - declared
         if (additions.isEmpty()) {
-            writeLog(repairLog, "All detected attributes already have declarations (top-level).\n")
+            writeLog(repairLog, "All detected attributes already have declarations.\n")
             return
         }
 
@@ -93,17 +93,29 @@ $declarations
         val root = document.documentElement ?: return emptySet()
         if (root.tagName != "resources") return emptySet()
         return buildSet {
-            if (root.tagName == "attr") {
-                root.getAttribute("name").takeIf { it.isNotBlank() }?.let(::add)
-            }
             val attributes = root.getElementsByTagName("attr")
             for (index in 0 until attributes.length) {
-                val node = attributes.item(index)
-                if (node is Element) {
-                    node.getAttribute("name").takeIf { it.isNotBlank() }?.let(::add)
+                val attribute = attributes.item(index) as? Element ?: continue
+                val name = attribute.getAttribute("name").takeIf { it.isNotBlank() } ?: continue
+                val parent = attribute.parentNode as? Element
+                val nestedInStyleable = parent?.tagName == "declare-styleable"
+                if (!nestedInStyleable || declaresStyleableAttribute(attribute)) {
+                    add(name)
                 }
             }
         }
+    }
+
+    private fun declaresStyleableAttribute(attribute: Element): Boolean {
+        if (attribute.hasAttribute("format") && attribute.getAttribute("format").isNotBlank()) {
+            return true
+        }
+        val children = attribute.childNodes
+        for (index in 0 until children.length) {
+            val child = children.item(index) as? Element ?: continue
+            if (child.tagName == "enum" || child.tagName == "flag") return true
+        }
+        return false
     }
 
     private fun readUtf8Lenient(path: Path): String =
