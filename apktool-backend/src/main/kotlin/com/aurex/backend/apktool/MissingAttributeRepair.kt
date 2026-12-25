@@ -1,6 +1,6 @@
 package com.aurex.backend.apktool
 
-import java.io.InputStream
+import java.io.StringReader
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -8,6 +8,7 @@ import java.nio.file.Path
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
+import org.xml.sax.InputSource
 
 /**
  * Restores declarations for package-local attributes that Apktool reports as
@@ -17,7 +18,7 @@ import org.w3c.dom.Element
  */
 internal object MissingAttributeRepair {
     private val decodedAttribute = Regex(
-        """Unexpected style item key: .*?name=attr\\}, id=0x[0-9a-fA-F]+, name=([A-Za-z_][A-Za-z0-9_.-]*)\\}"""
+        """Unexpected style item key: .*?name=attr\}, id=0x[0-9a-fA-F]+, name=([A-Za-z_][A-Za-z0-9_.-]*)\}"""
     )
 
     fun restoreFromDecodeLog(decodedDirectory: Path, decodeLog: Path, repairLog: Path) {
@@ -31,8 +32,9 @@ internal object MissingAttributeRepair {
             return
         }
 
-        val log = readUtf8Lenient(decodeLog)
-        val missing = decodedAttribute.findAll(log).map { it.groupValues[1] }.toSortedSet()
+        val missing = decodedAttribute.findAll(readUtf8Lenient(decodeLog))
+            .map { it.groupValues[1] }
+            .toSortedSet()
         if (missing.isEmpty()) {
             writeLog(repairLog, "No missing custom attribute declarations detected.\n")
             return
@@ -55,7 +57,7 @@ internal object MissingAttributeRepair {
         check(!Files.exists(target) || !Files.isSymbolicLink(target)) {
             "Compatibility attribute file already exists as an unsafe path."
         }
-        val declarations = additions.joinToString("\\n") { name ->
+        val declarations = additions.joinToString("\n") { name ->
             """    <attr name="$name" format="reference|string|integer|boolean|color|float|dimension|fraction" />"""
         }
         Files.writeString(
@@ -82,10 +84,9 @@ $declarations
             setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
             setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
         }
-        val builder = factory.newDocumentBuilder()
-        val document = Files.newInputStream(xmlFile).use { input ->
-            builder.parse(LenientInputStream(input))
-        }
+        val document = factory.newDocumentBuilder().parse(
+            InputSource(StringReader(readUtf8Lenient(xmlFile))),
+        )
         val root = document.documentElement ?: return emptySet()
         if (root.tagName != "resources") return emptySet()
         return buildSet {
@@ -108,6 +109,4 @@ $declarations
     private fun writeLog(path: Path, content: String) {
         Files.writeString(path, content)
     }
-
-    private class LenientInputStream(input: InputStream) : java.io.FilterInputStream(input)
 }
