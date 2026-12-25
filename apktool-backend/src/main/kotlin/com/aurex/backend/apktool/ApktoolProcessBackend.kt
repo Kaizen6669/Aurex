@@ -55,6 +55,12 @@ class ApktoolProcessBackend(
             "Apktool decode did not produce a safe workspace directory."
         }
 
+        MissingAttributeRepair.restoreFromDecodeLog(
+            decodedDirectory = decoded,
+            decodeLog = decodeLog,
+            repairLog = root.resolve("apktool-resource-repair.log"),
+        )
+
         commandRunner.run(
             listOf(javaExecutable, "-jar", apktoolJar.toString(), "b", decoded.toString(), "-o", output.toString()),
             root,
