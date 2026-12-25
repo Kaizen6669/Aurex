@@ -47,7 +47,7 @@ internal object MissingAttributeRepair {
         Files.walk(valuesDirectory).use { paths ->
             paths.filter { Files.isRegularFile(it) && !Files.isSymbolicLink(it) }
                 .filter { it.fileName.toString().endsWith(".xml") }
-                .forEach { file -> declared += readTopLevelAttributes(file) }
+                .forEach { file -> declared += readDeclaredAttributes(file) }
         }
 
         val additions = missing - declared
@@ -78,7 +78,7 @@ $declarations
         )
     }
 
-    private fun readTopLevelAttributes(xmlFile: Path): Set<String> {
+    private fun readDeclaredAttributes(xmlFile: Path): Set<String> {
         val factory = DocumentBuilderFactory.newInstance().apply {
             setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
@@ -93,9 +93,13 @@ $declarations
         val root = document.documentElement ?: return emptySet()
         if (root.tagName != "resources") return emptySet()
         return buildSet {
-            for (index in 0 until root.childNodes.length) {
-                val node = root.childNodes.item(index)
-                if (node is Element && node.tagName == "attr") {
+            if (root.tagName == "attr") {
+                root.getAttribute("name").takeIf { it.isNotBlank() }?.let(::add)
+            }
+            val attributes = root.getElementsByTagName("attr")
+            for (index in 0 until attributes.length) {
+                val node = attributes.item(index)
+                if (node is Element) {
                     node.getAttribute("name").takeIf { it.isNotBlank() }?.let(::add)
                 }
             }
