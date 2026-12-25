@@ -44,6 +44,7 @@ class ApktoolProcessBackend(
         val output = root.resolve("apktool-rebuilt-unsigned.apk")
         val decodeLog = root.resolve("apktool-decode.log")
         val buildLog = root.resolve("apktool-build.log")
+        val repairLog = root.resolve("apktool-resource-repair.log")
 
         commandRunner.run(
             listOf(javaExecutable, "-jar", apktoolJar.toString(), "d", "-f", input.toString(), "-o", decoded.toString()),
@@ -54,6 +55,8 @@ class ApktoolProcessBackend(
         check(Files.isDirectory(decoded) && !Files.isSymbolicLink(decoded)) {
             "Apktool decode did not produce a safe workspace directory."
         }
+
+        MissingAttributeRepair.restoreFromDecodeLog(decoded, decodeLog, repairLog)
 
         commandRunner.run(
             listOf(javaExecutable, "-jar", apktoolJar.toString(), "b", decoded.toString(), "-o", output.toString()),

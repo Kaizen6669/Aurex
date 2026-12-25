@@ -16,12 +16,14 @@ class ApktoolProcessBackendTest {
         val jar = Files.writeString(root.resolve("apktool.jar"), "test jar")
         val input = Files.writeString(root.resolve("input.apk"), "fixture")
         val commands = mutableListOf<List<String>>()
-        val runner = ApktoolCommandRunner { command, _, _, _ ->
+        val runner = ApktoolCommandRunner { command, _, logFile, _ ->
             commands += command
             if (command.contains("b")) {
                 createApk(Path.of(command[command.indexOf("-o") + 1]))
             } else {
-                Files.createDirectories(Path.of(command[command.indexOf("-o") + 1]))
+                val decoded = Path.of(command[command.indexOf("-o") + 1])
+                Files.createDirectories(decoded.resolve("res/values"))
+                Files.writeString(logFile, "")
             }
         }
         val backend = ApktoolProcessBackend(jar, timeout = Duration.ofSeconds(5), commandRunner = runner)
@@ -30,6 +32,7 @@ class ApktoolProcessBackendTest {
 
         assertEquals("apktool-rebuilt-unsigned.apk", output.fileName.toString())
         assertTrue(Files.isRegularFile(output))
+        assertTrue(Files.isRegularFile(root.resolve("apktool-resource-repair.log")))
         assertEquals(2, commands.size)
         assertTrue(commands[0].contains("d"))
         assertTrue(commands[1].contains("b"))
