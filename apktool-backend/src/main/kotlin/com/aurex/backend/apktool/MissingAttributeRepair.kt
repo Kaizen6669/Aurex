@@ -49,7 +49,7 @@ internal object MissingAttributeRepair {
 
         val additions = missing - declared
         if (additions.isEmpty()) {
-            writeLog(repairLog, "All detected attributes already have top-level declarations.\n")
+            writeLog(repairLog, "All detected attributes already have declarations (top-level).\n")
             return
         }
 
