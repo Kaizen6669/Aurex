@@ -83,6 +83,7 @@ $declarations
 
     private fun readDeclaredAttributes(xmlFile: Path): Set<String> {
         val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
             setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
             setFeature("http://xml.org/sax/features/external-general-entities", false)
@@ -94,13 +95,19 @@ $declarations
             InputSource(StringReader(readUtf8Lenient(xmlFile))),
         )
         val root = document.documentElement ?: return emptySet()
-        if (root.tagName != "resources") return emptySet()
         return buildSet {
-            val attributes = root.getElementsByTagName("attr")
-            for (index in 0 until attributes.length) {
-                val attribute = attributes.item(index) as? Element ?: continue
-                val name = attribute.getAttribute("name").takeIf { it.isNotBlank() } ?: continue
-                // Any existing <attr> node declares the resource name. Do not create a
+            // Apktool can emit declarations beneath styleables and can preserve XML
+            // namespace prefixes. Scan every element by local tag name instead of
+            // relying on getElementsByTagName("attr"), which misses prefixed nodes.
+            val elements = root.getElementsByTagName("*")
+            for (index in 0 until elements.length) {
+                val element = elements.item(index) as? Element ?: continue
+                val tagName = (element.localName ?: element.tagName).substringAfterLast(':')
+                val isAttributeDeclaration = tagName == "attr" ||
+                    (tagName == "item" && element.getAttribute("type") == "attr")
+                if (!isAttributeDeclaration) continue
+                val name = element.getAttribute("name").takeIf { it.isNotBlank() } ?: continue
+                // Any existing declaration reserves the resource name. Do not create a
                 // duplicate top-level resource merely because styleable metadata is sparse.
                 add(name)
             }
