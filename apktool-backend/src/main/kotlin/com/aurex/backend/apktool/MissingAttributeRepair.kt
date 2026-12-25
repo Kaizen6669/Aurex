@@ -14,7 +14,10 @@ import org.xml.sax.InputSource
  * Restores declarations for package-local attributes that Apktool reports as
  * "Unexpected style item key" while decoding optimized APK resource tables.
  *
- * Only explicitly reported attributes are restored. The source APK is never changed.
+ * Only explicitly reported attributes absent from all decoded XML declarations are
+ * restored. An attr nested in declare-styleable is still a real resource declaration,
+ * even when it has no format/enum/flag metadata; adding a second top-level attr would
+ * create an AAPT2 duplicate-resource error.
  */
 internal object MissingAttributeRepair {
     private val decodedAttribute = Regex(
@@ -97,25 +100,11 @@ $declarations
             for (index in 0 until attributes.length) {
                 val attribute = attributes.item(index) as? Element ?: continue
                 val name = attribute.getAttribute("name").takeIf { it.isNotBlank() } ?: continue
-                val parent = attribute.parentNode as? Element
-                val nestedInStyleable = parent?.tagName == "declare-styleable"
-                if (!nestedInStyleable || declaresStyleableAttribute(attribute)) {
-                    add(name)
-                }
+                // Any existing <attr> node declares the resource name. Do not create a
+                // duplicate top-level resource merely because styleable metadata is sparse.
+                add(name)
             }
         }
-    }
-
-    private fun declaresStyleableAttribute(attribute: Element): Boolean {
-        if (attribute.hasAttribute("format") && attribute.getAttribute("format").isNotBlank()) {
-            return true
-        }
-        val children = attribute.childNodes
-        for (index in 0 until children.length) {
-            val child = children.item(index) as? Element ?: continue
-            if (child.tagName == "enum" || child.tagName == "flag") return true
-        }
-        return false
     }
 
     private fun readUtf8Lenient(path: Path): String =
