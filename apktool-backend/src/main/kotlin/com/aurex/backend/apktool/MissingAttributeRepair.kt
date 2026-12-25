@@ -47,12 +47,12 @@ internal object MissingAttributeRepair {
         Files.walk(valuesDirectory).use { paths ->
             paths.filter { Files.isRegularFile(it) && !Files.isSymbolicLink(it) }
                 .filter { it.fileName.toString().endsWith(".xml") }
-                .forEach { file -> declared += readTopLevelAttributes(file) }
+                .forEach { file -> declared += readDeclaredAttributes(file) }
         }
 
         val additions = missing - declared
         if (additions.isEmpty()) {
-            writeLog(repairLog, "All detected attributes already have declarations (top-level).\n")
+            writeLog(repairLog, "All detected attributes already have declarations.\n")
             return
         }
 
@@ -78,7 +78,7 @@ $declarations
         )
     }
 
-    private fun readTopLevelAttributes(xmlFile: Path): Set<String> {
+    private fun readDeclaredAttributes(xmlFile: Path): Set<String> {
         val factory = DocumentBuilderFactory.newInstance().apply {
             setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
             setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
@@ -93,13 +93,29 @@ $declarations
         val root = document.documentElement ?: return emptySet()
         if (root.tagName != "resources") return emptySet()
         return buildSet {
-            for (index in 0 until root.childNodes.length) {
-                val node = root.childNodes.item(index)
-                if (node is Element && node.tagName == "attr") {
-                    node.getAttribute("name").takeIf { it.isNotBlank() }?.let(::add)
+            val attributes = root.getElementsByTagName("attr")
+            for (index in 0 until attributes.length) {
+                val attribute = attributes.item(index) as? Element ?: continue
+                val name = attribute.getAttribute("name").takeIf { it.isNotBlank() } ?: continue
+                val parent = attribute.parentNode as? Element
+                val nestedInStyleable = parent?.tagName == "declare-styleable"
+                if (!nestedInStyleable || declaresStyleableAttribute(attribute)) {
+                    add(name)
                 }
             }
         }
+    }
+
+    private fun declaresStyleableAttribute(attribute: Element): Boolean {
+        if (attribute.hasAttribute("format") && attribute.getAttribute("format").isNotBlank()) {
+            return true
+        }
+        val children = attribute.childNodes
+        for (index in 0 until children.length) {
+            val child = children.item(index) as? Element ?: continue
+            if (child.tagName == "enum" || child.tagName == "flag") return true
+        }
+        return false
     }
 
     private fun readUtf8Lenient(path: Path): String =
