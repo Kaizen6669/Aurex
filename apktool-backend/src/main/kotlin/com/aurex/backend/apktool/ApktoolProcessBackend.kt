@@ -56,14 +56,7 @@ class ApktoolProcessBackend(
             "Apktool decode did not produce a safe workspace directory."
         }
 
-        runCatching {
-            MissingAttributeRepair.restoreFromDecodeLog(decoded, decodeLog, repairLog)
-        }.onFailure { error ->
-            Files.writeString(
-                repairLog,
-                "Resource repair skipped after non-fatal error: ${error.javaClass.simpleName}: ${error.message ?: "unknown error"}\n",
-            )
-        }
+        MissingAttributeRepair.restoreFromDecodeLog(decoded, decodeLog, repairLog)
 
         commandRunner.run(
             listOf(javaExecutable, "-jar", apktoolJar.toString(), "b", decoded.toString(), "-o", output.toString()),
