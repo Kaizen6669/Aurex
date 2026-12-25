@@ -44,6 +44,7 @@ class ApktoolProcessBackend(
         val output = root.resolve("apktool-rebuilt-unsigned.apk")
         val decodeLog = root.resolve("apktool-decode.log")
         val buildLog = root.resolve("apktool-build.log")
+        val repairLog = root.resolve("apktool-resource-repair.log")
 
         commandRunner.run(
             listOf(javaExecutable, "-jar", apktoolJar.toString(), "d", "-f", input.toString(), "-o", decoded.toString()),
@@ -55,11 +56,14 @@ class ApktoolProcessBackend(
             "Apktool decode did not produce a safe workspace directory."
         }
 
-        MissingAttributeRepair.restoreFromDecodeLog(
-            decodedDirectory = decoded,
-            decodeLog = decodeLog,
-            repairLog = root.resolve("apktool-resource-repair.log"),
-        )
+        runCatching {
+            MissingAttributeRepair.restoreFromDecodeLog(decoded, decodeLog, repairLog)
+        }.onFailure { error ->
+            Files.writeString(
+                repairLog,
+                "Resource repair skipped after non-fatal error: ${error.javaClass.simpleName}: ${error.message ?: "unknown error"}\n",
+            )
+        }
 
         commandRunner.run(
             listOf(javaExecutable, "-jar", apktoolJar.toString(), "b", decoded.toString(), "-o", output.toString()),
