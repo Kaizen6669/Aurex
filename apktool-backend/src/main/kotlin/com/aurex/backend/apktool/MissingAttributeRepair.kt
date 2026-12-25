@@ -23,8 +23,11 @@ internal object MissingAttributeRepair {
 
     fun restoreFromDecodeLog(decodedDirectory: Path, decodeLog: Path, repairLog: Path) {
         val valuesDirectory = decodedDirectory.resolve("res/values")
-        if (!Files.isDirectory(valuesDirectory) || Files.isSymbolicLink(valuesDirectory)) {
-            writeLog(repairLog, "Skipped resource repair: decoded res/values directory is missing or unsafe.\n")
+        check(!Files.isSymbolicLink(valuesDirectory)) {
+            "Decoded res/values directory must not be a symbolic link."
+        }
+        if (!Files.isDirectory(valuesDirectory)) {
+            writeLog(repairLog, "Skipped resource repair: decoded res/values directory is missing.\n")
             return
         }
         if (!Files.isRegularFile(decodeLog) || !Files.isReadable(decodeLog)) {
@@ -54,8 +57,8 @@ internal object MissingAttributeRepair {
         }
 
         val target = valuesDirectory.resolve("aurex-compat-missing-attrs.xml")
-        check(!Files.exists(target) || !Files.isSymbolicLink(target)) {
-            "Compatibility attribute file already exists as an unsafe path."
+        check(!Files.isSymbolicLink(target)) {
+            "Compatibility attribute file must not be a symbolic link."
         }
         val declarations = additions.joinToString("\n") { name ->
             """    <attr name="$name" format="reference|string|integer|boolean|color|float|dimension|fraction" />"""
